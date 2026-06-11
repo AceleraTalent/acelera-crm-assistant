@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html class="h-full" lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CRM Assistant — Acelera</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary:            '#1a1a2e',
+            'on-primary':       '#ffffff',
+            'primary-container':'#1a1a2e',
+            'on-primary-container': '#83829b',
+            secondary:          '#0058be',
+            'on-surface':       '#191c1d',
+            'on-surface-variant':'#47464c',
+            'surface-container-low': '#f3f4f5',
+            'surface-container': '#edeeef',
+            'surface-container-high': '#e7e8e9',
+            'outline':          '#78767d',
+            'outline-variant':  '#c8c5cd',
+            background:         '#f8f9fa',
+          },
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          borderRadius: {
+            DEFAULT: '0.25rem',
+            md:  '0.375rem',
+            lg:  '0.5rem',
+            xl:  '0.75rem',
+            full:'9999px',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+
+    /* thin scrollbars */
+    .scroll-thin::-webkit-scrollbar { width: 4px; }
+    .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 10px; }
+
+    /* typing animation */
+    .dot { animation: bounce 1.2s infinite ease-in-out; }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0);   opacity: .4; }
+      50%       { transform: translateY(-4px); opacity: 1;  }
+    }
+
+    /* save button appears on bubble hover */
+    .bubble-row:hover .save-btn { opacity: 1; }
+
+    /* auto-grow textarea */
+    textarea { overflow-y: hidden; }
+
+    /* card content clamp */
+    .clamp-6 { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+    .clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  </style>
+</head>
+
+<body class="h-screen overflow-hidden flex bg-background text-on-surface">
+
+  <!-- ═══════════════════════════════════════
+       LEFT PANEL — Chat (40%)
+  ════════════════════════════════════════ -->
+  <section class="flex flex-col w-[42%] min-w-[340px] h-full bg-white border-r border-outline-variant">
+
+    <!-- Header -->
+    <header class="h-16 px-6 flex items-center justify-between border-b border-outline-variant bg-white/95 backdrop-blur-sm sticky top-0 z-10 shrink-0">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary text-[22px]">hub</span>
+        <span class="font-semibold text-[17px] tracking-tight text-primary">CRM Acelera</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="bg-surface-container-high text-on-surface-variant text-[11px] font-semibold tracking-wide px-3 py-1 rounded-full">
+          398 prospectos
+        </span>
+        <button id="settings-btn" class="p-1.5 text-outline hover:text-primary transition-colors rounded-lg hover:bg-surface-container" title="Configurar API Key">
+          <span class="material-symbols-outlined text-[18px]">settings</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Thread -->
+    <div id="chat-thread" class="flex-1 overflow-y-auto scroll-thin px-5 py-5 space-y-4 bg-white">
+
+      <!-- Welcome bubble -->
+      <div class="bubble-row flex flex-col items-start max-w-[85%] relative">
+        <div class="bg-surface-container-low text-on-surface px-4 py-3 rounded-xl rounded-tl-sm text-[14px] leading-[22px]">
+          Hola. Soy tu asistente de CRM. ¿En qué puedo ayudarte a gestionar tus prospectos hoy?
+        </div>
+        <button
+          class="save-btn opacity-0 transition-opacity absolute -right-10 top-1 p-1 text-outline hover:text-primary"
+          title="Guardar respuesta"
+          onclick="saveToBoard(this)">
+          <span class="material-symbols-outlined text-[20px]">bookmark_add</span>
+        </button>
+        <span class="text-[10px] text-outline mt-1 ml-1 uppercase font-semibold tracking-widest">
+          Asistente · <span class="timestamp">09:00 AM</span>
+        </span>
+      </div>
+
+    </div>
+
+    <!-- Typing indicator (hidden) -->
+    <div id="typing" class="hidden px-5 py-2 shrink-0">
+      <div class="flex items-center gap-1 bg-surface-container-low w-fit px-4 py-2 rounded-full">
+        <div class="dot w-1.5 h-1.5 bg-outline rounded-full"></div>
+        <div class="dot w-1.5 h-1.5 bg-outline rounded-full"></div>
+        <div class="dot w-1.5 h-1.5 bg-outline rounded-full"></div>
+      </div>
+    </div>
+
+    <!-- Input area -->
+    <div class="shrink-0 px-5 py-4 border-t border-outline-variant bg-white">
+      <div class="flex items-end gap-2 border border-outline-variant rounded-xl px-2 py-2 focus-within:border-primary transition-colors bg-white">
+        <textarea
+          id="chat-input"
+          rows="1"
+          placeholder="Escribe un mensaje..."
+          class="flex-1 bg-transparent border-none focus:ring-0 resize-none text-[14px] leading-[22px] py-1 px-2 max-h-32 placeholder-outline"
+        ></textarea>
+        <button
+          id="send-btn"
+          class="bg-primary text-white px-3 py-2 rounded-lg hover:opacity-80 active:scale-95 transition-all shrink-0 flex items-center"
+          aria-label="Enviar">
+          <span class="material-symbols-outlined text-[18px]">send</span>
+        </button>
+      </div>
+      <p class="text-[10px] text-outline mt-2 text-center tracking-wide">
+        Presiona Enter para enviar · Shift+Enter para nueva línea
+      </p>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════
+       RIGHT PANEL — Saved Answers (58%)
+  ════════════════════════════════════════ -->
+  <section class="flex flex-col flex-1 h-full bg-[#f8f9fa]">
+
+    <!-- Header -->
+    <header class="h-16 px-8 flex items-center justify-between border-b border-outline-variant bg-[#f8f9fa] sticky top-0 z-10 shrink-0">
+      <div class="flex items-center gap-3">
+        <h2 class="font-semibold text-[17px] tracking-tight text-on-surface">Respuestas guardadas</h2>
+        <span id="board-count" class="bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full min-w-[20px] text-center">0</span>
+      </div>
+      <button
+        onclick="clearBoard()"
+        class="flex items-center gap-1.5 text-outline hover:text-red-500 transition-colors text-[12px] font-semibold tracking-wide uppercase">
+        <span class="material-symbols-outlined text-[17px]">delete_sweep</span>
+        Limpiar
+      </button>
+    </header>
+
+    <!-- Board content -->
+    <div id="board-content" class="flex-1 overflow-y-auto scroll-thin p-8">
+
+      <!-- Empty state -->
+      <div id="board-empty" class="flex flex-col items-center justify-center h-full text-center opacity-40 select-none">
+        <span class="material-symbols-outlined text-[56px] mb-3 text-outline">bookmark_added</span>
+        <p class="font-medium text-[15px] text-on-surface">No hay respuestas guardadas</p>
+        <p class="text-[12px] text-on-surface-variant mt-1">Pasa el cursor sobre un mensaje del asistente para guardarlo aquí.</p>
+      </div>
+
+      <!-- Cards grid -->
+      <div id="cards-container" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════
+       API KEY MODAL
+  ════════════════════════════════════════ -->
+  <div id="key-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md mx-4">
+      <div class="flex items-center gap-3 mb-2">
+        <span class="material-symbols-outlined text-primary text-[28px]">key</span>
+        <h2 class="font-semibold text-[18px] text-on-surface">Configurar API Key</h2>
+      </div>
+      <p class="text-[13px] text-on-surface-variant mb-5 leading-relaxed">
+        Ingresa tu API key de Gemini. Se guarda solo en este navegador, nunca se sube a ningún servidor.
+        <br><br>Obtén una gratis en
+        <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-secondary underline font-medium">aistudio.google.com</a>.
+      </p>
+      <input
+        id="key-input"
+        type="password"
+        placeholder="AIza... o AQ.Ab8..."
+        class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-[14px] focus:outline-none focus:border-primary mb-4"
+      />
+      <div id="key-error" class="hidden text-[12px] text-red-500 mb-3 -mt-2">API key inválida. Intenta de nuevo.</div>
+      <button
+        id="key-save-btn"
+        class="w-full bg-primary text-white py-2.5 rounded-lg font-semibold text-[14px] hover:opacity-80 transition-opacity flex items-center justify-center gap-2">
+        <span class="material-symbols-outlined text-[18px]">check</span>
+        Guardar y continuar
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       SCRIPT
+  ════════════════════════════════════════ -->
+  <script>
+    // ── Config ────────────────────────────────
+    const GEMINI_MODEL = 'gemini-2.5-flash';
+    let   GEMINI_API_KEY = localStorage.getItem('gemini_api_key') || '';
+
+    function geminiUrl() {
+      return `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent?key=${GEMINI_API_KEY}&alt=sse`;
+    }
+
+    const SYSTEM_PROMPT = `Eres el asistente de CRM del programa Acelera, un programa de coaching de carrera para profesionales colombianos. Hablas en español, eres directo y conciso. Usas formato HTML simple (strong, br) para resaltar datos clave. Nunca uses markdown.
+
+## Estado actual del CRM (2026-06-05)
+- Total prospectos: 398
+- Clientes cerrados: 19 (recientes: Juan Guillermo Jaramillo, Jhon Alexander Casas, Enrique Chirinos, Carolina Rodriguez, Diego Andres Correa, Humberto Muñoz, Felipe Uribe, Gina Tatiana Pérez, Camilo Martinez, Deysi Vazquez, Javier Florez, Adriana Prosperi, Carlos Alberto Herreño, Maria Alejandra Blanco, Harold Arteaga, Leonardo Cardenas, Luisa Galvez, Diego Hernando Angulo, Andres Giraldo, Camilo Andres Vivi Moreno, Paola Alvarez, Oscar Fuentes, Juan Pablo Marquez, Alejandra Montoya)
+- Activos en secuencia: ~32
+- Consiguiendo dinero (hot leads): Augusto Echavarria, William Pineda Dueñas, Andrea Mora, Wilson Triana, Juan Mora ($20M), Carolina Silva, Marcela Escobar, Mariano G, Diego Bonilla, Nicole Briceño, Glen Pinzon, Diego Guzman, Gustavo Ernesto Alvarez, Fabian Cardenas, Santiago Maldonado, Luis Guariguata, y otros
+- No show (15): Alicia Rodriguez ($35M), Jaime Fernando Florez ($25M), Harvey Rodriguez ($25M), Wilfer Morales ($22M), Laura Rodriguez ($18M), entre otros
+- Sin fecha próximo contacto: la mayoría
+
+## Top salarios registrados
+1. Juan Pablo Borrero — $50.000.000
+2. Diana Palacio García — $45.000.000
+3. Jose Luis Silva / Hernan Jose Restrepo — $40.000.000
+5. Carolina Gonzalez / Carlos Suspes / Alicia Rodriguez — $35.000.000
+8. Maria Alejandra Gonzáles / German Lamprea / Elias Fadul Meyer / Alejandra Peña — $30.000.000
+
+## Etapas de sesión disponibles
+Introducción → Test → Hoja de vida → Perfil LinkedIn → Entrevista 1 → Entrevista 2 → Entrevista 3 → Contratado
+
+## Tu rol
+Responde preguntas sobre el pipeline, sugiere acciones de seguimiento, redacta mensajes para prospectos, y ayuda a priorizar el trabajo comercial. Cuando no tengas datos exactos de un prospecto específico, dilo claramente y ofrece buscar más información.`;
+
+    // ── DOM refs ──────────────────────────────
+    const chatThread     = document.getElementById('chat-thread');
+    const chatInput      = document.getElementById('chat-input');
+    const sendBtn        = document.getElementById('send-btn');
+    const typing         = document.getElementById('typing');
+    const boardEmpty     = document.getElementById('board-empty');
+    const boardCount     = document.getElementById('board-count');
+    const cardsContainer = document.getElementById('cards-container');
+
+    let savedItems    = JSON.parse(localStorage.getItem('crm_saved_answers') || '[]');
+    let lastQuery     = '';
+    let chatHistory   = [];  // [{role, parts:[{text}]}]
+    let isSending     = false;
+
+    // ── API Key modal ─────────────────────────
+    const keyModal   = document.getElementById('key-modal');
+    const keyInput   = document.getElementById('key-input');
+    const keySaveBtn = document.getElementById('key-save-btn');
+    const keyError   = document.getElementById('key-error');
+
+    function showKeyModal() {
+      keyModal.classList.remove('hidden');
+      setTimeout(() => keyInput.focus(), 100);
+    }
+
+    keySaveBtn.addEventListener('click', async () => {
+      const val = keyInput.value.trim();
+      if (!val) return;
+      keySaveBtn.disabled = true;
+      keySaveBtn.innerHTML = '<span class="material-symbols-outlined text-[18px] animate-spin">progress_activity</span> Verificando...';
+      keyError.classList.add('hidden');
+
+      // Quick validation: try a minimal call
+      const testOk = await validateKey(val);
+      if (!testOk) {
+        keyError.classList.remove('hidden');
+        keySaveBtn.disabled = false;
+        keySaveBtn.innerHTML = '<span class="material-symbols-outlined text-[18px]">check</span> Guardar y continuar';
+        return;
+      }
+
+      GEMINI_API_KEY = val;
+      localStorage.setItem('gemini_api_key', val);
+      keyModal.classList.add('hidden');
+      keySaveBtn.disabled = false;
+      keySaveBtn.innerHTML = '<span class="material-symbols-outlined text-[18px]">check</span> Guardar y continuar';
+    });
+
+    keyInput.addEventListener('keydown', e => { if (e.key === 'Enter') keySaveBtn.click(); });
+
+    async function validateKey(key) {
+      try {
+        const r = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${key}`,
+          { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: 'hi' }] }] }) }
+        );
+        return r.ok;
+      } catch { return false; }
+    }
+
+    // ── Init ──────────────────────────────────
+    function init() {
+      renderBoard();
+
+      if (!GEMINI_API_KEY) showKeyModal();
+
+      // Settings button (top-right of chat header)
+      document.getElementById('settings-btn').addEventListener('click', showKeyModal);
+
+      chatInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+      });
+      chatInput.addEventListener('input', function () {
+        this.style.height = 'auto';
+        this.style.height = this.scrollHeight + 'px';
+      });
+      sendBtn.addEventListener('click', send);
+    }
+
+    // ── Send message ──────────────────────────
+    async function send() {
+      const text = chatInput.value.trim();
+      if (!text || isSending) return;
+
+      isSending = true;
+      lastQuery = text;
+      addBubble('user', text);
+      chatInput.value = '';
+      chatInput.style.height = 'auto';
+      sendBtn.disabled = true;
+      sendBtn.classList.add('opacity-50');
+
+      // Add to history
+      chatHistory.push({ role: 'user', parts: [{ text }] });
+
+      typing.classList.remove('hidden');
+      scrollToBottom();
+
+      try {
+        const reply = await callGemini(chatHistory);
+        typing.classList.add('hidden');
+        addBubble('assistant', reply);
+        chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+      } catch (err) {
+        typing.classList.add('hidden');
+        let errMsg = `<strong>Error de conexión:</strong> ${err.message}`;
+        if (err.message.includes('not been used') || err.message.includes('disabled')) {
+          errMsg = `La API key no tiene Gemini habilitado. Necesitas obtener una key directamente desde AI Studio:<br><br>
+            1. Ve a <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-secondary underline font-semibold">aistudio.google.com/app/apikey</a><br>
+            2. Crea una nueva API key<br>
+            3. Reemplaza el valor de <strong>GEMINI_API_KEY</strong> en el index.html`;
+        } else if (err.message.includes('no longer available') || err.message.includes('not found')) {
+          errMsg = `Modelo no disponible. Intenta recargar la página.`;
+        }
+        addBubble('assistant', errMsg);
+      } finally {
+        isSending = false;
+        sendBtn.disabled = false;
+        sendBtn.classList.remove('opacity-50');
+      }
+    }
+
+    // ── Gemini API call (streaming) ───────────
+    async function callGemini(history) {
+      const body = {
+        system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents: history,
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 1024,
+        },
+      };
+
+      const res = await fetch(geminiUrl(), {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify(body),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error?.message || `HTTP ${res.status}`);
+      }
+
+      // Read SSE stream
+      const reader  = res.body.getReader();
+      const decoder = new TextDecoder();
+      let fullText  = '';
+      let buffer    = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split('\n');
+        buffer = lines.pop(); // keep incomplete last line
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const json = line.slice(6).trim();
+          if (json === '[DONE]') continue;
+          try {
+            const chunk = JSON.parse(json);
+            const part  = chunk?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            fullText += part;
+          } catch { /* skip malformed chunks */ }
+        }
+      }
+
+      // Process any remaining buffer
+      if (buffer.startsWith('data: ')) {
+        try {
+          const chunk = JSON.parse(buffer.slice(6).trim());
+          const part  = chunk?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          fullText += part;
+        } catch { /* ignore */ }
+      }
+
+      if (!fullText) throw new Error('Respuesta vacía de Gemini');
+
+      // Convert plain text line breaks to <br> for display
+      return fullText
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+    }
+
+    // ── Add chat bubble ───────────────────────
+    function addBubble(role, html) {
+      const now  = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+      const wrap = document.createElement('div');
+
+      if (role === 'user') {
+        wrap.className = 'flex flex-col items-end max-w-[85%] ml-auto';
+        wrap.innerHTML = `
+          <div class="bg-primary text-white px-4 py-3 rounded-xl rounded-tr-sm text-[14px] leading-[22px]">
+            ${escapeHtml(html)}
+          </div>
+          <span class="text-[10px] text-outline mt-1 mr-1 uppercase font-semibold tracking-widest">Tú · ${now}</span>`;
+      } else {
+        wrap.className = 'bubble-row flex flex-col items-start max-w-[85%] relative';
+        wrap.innerHTML = `
+          <div class="bg-surface-container-low text-on-surface px-4 py-3 rounded-xl rounded-tl-sm text-[14px] leading-[22px]">
+            ${html}
+          </div>
+          <button class="save-btn opacity-0 transition-opacity absolute -right-10 top-1 p-1 text-outline hover:text-primary"
+                  title="Guardar respuesta" onclick="saveToBoard(this)">
+            <span class="material-symbols-outlined text-[20px]">bookmark_add</span>
+          </button>
+          <span class="text-[10px] text-outline mt-1 ml-1 uppercase font-semibold tracking-widest">Asistente · ${now}</span>`;
+      }
+
+      chatThread.appendChild(wrap);
+      scrollToBottom();
+    }
+
+    // ── Save to board ─────────────────────────
+    function saveToBoard(btn) {
+      const bubble  = btn.closest('.bubble-row').querySelector('div');
+      const content = bubble.innerHTML.trim();
+
+      btn.innerHTML = '<span class="material-symbols-outlined text-[20px] text-green-500">bookmark</span>';
+      setTimeout(() => { btn.innerHTML = '<span class="material-symbols-outlined text-[20px]">bookmark_add</span>'; }, 1400);
+
+      savedItems.unshift({
+        id:        Date.now(),
+        query:     lastQuery || 'Consulta inicial',
+        content,
+        timestamp: new Date().toLocaleString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }),
+      });
+      persist();
+      renderBoard();
+    }
+
+    // ── Board ─────────────────────────────────
+    function renderBoard() {
+      boardCount.textContent = savedItems.length;
+      if (!savedItems.length) {
+        boardEmpty.classList.remove('hidden');
+        cardsContainer.innerHTML = '';
+        return;
+      }
+      boardEmpty.classList.add('hidden');
+      cardsContainer.innerHTML = savedItems.map(item => `
+        <div class="bg-white border border-outline-variant rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow relative group">
+          <button onclick="removeItem(${item.id})"
+                  class="absolute top-3 right-3 text-outline hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100 p-0.5">
+            <span class="material-symbols-outlined text-[17px]">close</span>
+          </button>
+          <div class="mb-3">
+            <p class="text-[10px] text-outline font-semibold uppercase tracking-widest mb-1">Pregunta</p>
+            <p class="text-[13px] text-on-surface font-medium clamp-2 italic">"${escapeHtml(item.query)}"</p>
+          </div>
+          <div class="mb-3">
+            <p class="text-[10px] text-primary font-semibold uppercase tracking-widest mb-1">Respuesta</p>
+            <div class="text-[13px] text-on-surface-variant clamp-6 leading-[20px]">${item.content}</div>
+          </div>
+          <div class="flex justify-end border-t border-outline-variant pt-2 mt-2">
+            <span class="text-[10px] text-outline font-medium uppercase tracking-wide">${item.timestamp}</span>
+          </div>
+        </div>`).join('');
+    }
+
+    function removeItem(id) {
+      savedItems = savedItems.filter(i => i.id !== id);
+      persist(); renderBoard();
+    }
+
+    function clearBoard() {
+      if (!savedItems.length) return;
+      if (confirm('¿Estás seguro de que quieres borrar todas las respuestas guardadas?')) {
+        savedItems = []; persist(); renderBoard();
+      }
+    }
+
+    // ── Helpers ───────────────────────────────
+    function persist()       { localStorage.setItem('crm_saved_answers', JSON.stringify(savedItems)); }
+    function scrollToBottom(){ requestAnimationFrame(() => { chatThread.scrollTop = chatThread.scrollHeight; }); }
+    function escapeHtml(s)   { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+    init();
+  </script>
+</body>
+</html>
